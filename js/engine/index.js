@@ -129,7 +129,8 @@ export function createEngine(options) {
       if (scan.unseen.length - quota.left <= 0) return { ok: false, reason: 'none-left' };
       if (quota.canAdd <= 0) return { ok: false, reason: 'cap' };
       const added = Math.min(Math.max(1, Math.floor(n) || 5), quota.canAdd);
-      (core.state.daily[core.day] ||= { goalMet: false, bonusNew: 0 }).bonusNew += added;
+      // [더 풀기]로 오늘 몫보다 많이 본 날에는 그만큼을 먼저 채워야 실제로 늘어난다.
+      (core.state.daily[core.day] ||= { goalMet: false, bonusNew: 0 }).bonusNew += added + Math.max(0, quota.introduced - quota.today);
       core.save();
       return { ok: true, added, left: quotaFor(core, scan).left };
     },
@@ -313,7 +314,8 @@ export function createEngine(options) {
         remote = res.state;
       }
       // 여기서부터 끝까지 기다림 없이 한 번에 한다(그사이에 답이 끼어들지 않게).
-      core.tick();
+      // 화면에 떠 있는 세션은 날짜가 바뀌었어도 여기서 닫지 않는다(치던 답을 채점까지 받아 준다. 세션은 그다음 카드에서 닫힌다).
+      core.tick(opts.screenOpen ? core.state.session : undefined);
       if (core.checkOutside()) return { ok: false, error: 'stale' };
       const local = core.state;
       // 다른 기기의 시계가 앞서 있어도 이 기기의 날짜를 앞으로 당기지 않는다(그 날로 '오늘 다시'를 넘기지도 않는다).

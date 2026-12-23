@@ -59,10 +59,14 @@ async function outsideSheet(p) {
   const r = await openSheet({
     title: p.label,
     text: [`이 회차는 ${p.site}에서 직접 봐야 해요. 3시간을 재고 종이에 푼 다음, 그 사이트의 답을 보고 채점해요.`],
-    actions: [{ id: 'open', label: `${p.site} 열기`, kind: 'primary' }, { id: 'score', label: '점수 적기' }, { id: 'close', label: '닫기' }],
+    actions: [
+      // 시트가 닫히기를 기다렸다 열면 사파리가 새 창을 막을 수 있어, 누르는 순간에 연다.
+      { id: 'open', label: `${p.site} 열기`, kind: 'primary', run: (close) => { window.open(p.url, '_blank', 'noopener'); close('open'); } },
+      { id: 'score', label: '점수 적기' },
+      { id: 'close', label: '닫기' },
+    ],
   });
-  if (r === 'open') window.open(p.url, '_blank', 'noopener');
-  else if (r === 'score') scoreSheet(p);
+  if (r === 'score') scoreSheet(p);
 }
 
 async function scoreSheet(p) {
@@ -149,7 +153,7 @@ function contentHTML(v) {
   return html`<div class="q-body ${M.phase === 'grade' ? 'is-judged' : ''}" lang="ko">
     <div class="q-meta"><span class="q-no">${v.index + 1}번</span><span class="chip type-${v.t}">${v.typeKo} ${v.points}점</span>${chips.map((c) => html`<span class="chip ${c.cls}">${c.text}</span>`)}</div>
     ${bodyHTML(v, { meta: false })}${pick}
-    ${M.phase === 'grade' ? html`<div class="q-sheet">${sheetHTML(v, { paper: true })}</div><section class="q-exp">${expHTML({ ...v, similar: [] }, v)}</section>` : ''}</div>`;
+    ${M.phase === 'grade' ? html`<div class="q-sheet">${sheetHTML(v, { paper: true })}</div><section class="q-exp">${expHTML({ ...v, similar: [] }, v, { doubt: null })}</section>` : ''}</div>`;
 }
 
 function show(i, dir) {

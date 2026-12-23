@@ -66,19 +66,39 @@ export const ideasOf = (q) => (q.ideas.length ? q.ideasAny || q.ideas.length : 0
 
 // 핵심어: 쓴 글 안에 이름이나 다른 표기가 들어 있으면 쓴 것으로 본다. 설명은 자동으로 켜지 않는다.
 //   영문 · 숫자만인 이름은 낱말이 따로 있을 때만 센다('hash' 안의 AH, 'PASS_MIN_LEN' 안의 minlen을 쓴 것으로 보지 않게).
-function wrote(text, idea, extra = []) {
-  const t = norm(text);
-  if (!t) return false;
-  const plain = String(text).normalize('NFKC').replace(HIDDEN, '').toLowerCase();
-  return [idea.name, ...idea.also, ...extra].some((x) => {
-    const n = norm(x);
-    if (!n) return false;
-    if (/^[\x20-\x7e]+$/.test(x)) {
-      const words = x.toLowerCase().match(/[a-z0-9]+/g);
-      if (!words) return t.includes(n);
-      return new RegExp(`(?<![a-z0-9_])${words.join('[^a-z0-9가-힣]*')}(?![a-z0-9_])`).test(plain);
-    }
-    return n.length >= 2 ? t.includes(n) : t === n;
+function wrote(plain, form) {
+  const t = norm(plain);
+  const n = norm(form);
+  if (!t || !n) return false;
+  if (/^[\x20-\x7e]+$/.test(form)) {
+    const words = form.toLowerCase().match(/[a-z0-9]+/g);
+    if (!words) return t.includes(n);
+    return new RegExp(`(?<![a-z0-9_])${words.join('[^a-z0-9가-힣]*')}(?![a-z0-9_])`).test(plain);
+  }
+  return n.length >= 2 ? t.includes(n) : t === n;
+}
+
+// 다른 핵심어의 더 긴 표기 속에 든 말은 쓴 것으로 보지 않게 먼저 가린다('비지속형 XSS' 속의 '지속형 XSS', '실시간 차단이 어려움' 속의 '실시간 차단').
+// 글자 사이의 빈칸과 기호는 건너뛰되, 쉼표와 줄바꿈은 다음 핵심어로 넘어간 것이라 건너지 않는다.
+const GAP = '[^a-z0-9가-힣,;\\n]*';
+const escapeRe = (ch) => ch.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
+function hideLonger(plain, form, others) {
+  const n = norm(form);
+  return others
+    .filter((r) => r.length > n.length && r.includes(n))
+    .reduce((s, r) => s.replace(new RegExp([...r].map(escapeRe).join(GAP), 'g'), ' | '), plain);
+}
+
+// 쓴 글 → 핵심어마다 썼는지. alias의 i0, i1 …은 '같은 뜻'으로 등록한 표기
+function ideasIn(q, text, alias) {
+  // 곱하기는 ×, *, 띄어 쓴 x를 모두 같은 것으로 본다(폰 자판에서는 'SLE x ARO'로 치기 쉽다).
+  const times = (s) => s.replace(/[×✕]/g, '*').replace(/(?<=[a-z0-9가-힣)])\s+x\s+(?=[a-z0-9가-힣(])/gi, '*');
+  const plain = times(text.normalize('NFKC').replace(HIDDEN, '').toLowerCase());
+  const forms = q.ideas.map((x, k) => [x.name, ...x.also, ...(alias[`i${k}`] || [])].map(times));
+  const formula = forms.map((own) => own.some((f) => /[*÷]/.test(f))); // 계산식은 가리지 않는다: 'SLE × ARO'를 썼으면 ARO도 쓴 것이다
+  return forms.map((own, k) => {
+    const others = forms.flatMap((f, m) => (m === k || formula[m] ? [] : f)).map((f) => norm(f)).sort((a, b) => b.length - a.length);
+    return own.some((f) => wrote(hideLonger(plain, f, others), f));
   });
 }
 
@@ -115,7 +135,7 @@ export function judgeInput(q, input = {}, alias = {}) {
     });
   }
   const text = String(input.i ?? '').slice(0, 1500);
-  const i = q.ideas.map((x, k) => ({ n: wrote(text, x, alias[`i${k}`]) ? 1 : 0, d: 0 }));
+  const i = ideasIn(q, text, alias).map((on) => ({ n: on ? 1 : 0, d: 0 }));
   return { c, i, t: text, bad: 0 };
 }
 

@@ -164,6 +164,9 @@ export function openMock(core, data) {
     bad: 0,
   });
 
+  // 채점표에서 하나라도 눌렀는가(문항을 띄우기만 해도 빈 채점표가 생기므로 표가 있는지로는 알 수 없다)
+  const marked = (j) => !!j && (j.c.some((x) => x.o != null) || j.i.some((x) => x.n || x.d) || !!j.bad);
+
   function submit() {
     if (!live() || data.phase !== 'grade') return null;
     core.tick();
@@ -269,7 +272,7 @@ export function openMock(core, data) {
     },
     overview: () => {
       const on = new Set(graded());
-      return data.q.map((r, index) => ({ index, t: qOf(index).t, picked: r.key === data.pick, skipped: data.phase === 'grade' && !on.has(index), seen: r.timeMs > 0 || r.j != null, touched: r.j != null }));
+      return data.q.map((r, index) => ({ index, t: qOf(index).t, picked: r.key === data.pick, skipped: data.phase === 'grade' && !on.has(index), seen: r.timeMs > 0 || r.j != null, touched: marked(r.j) }));
     },
     submit,
   };

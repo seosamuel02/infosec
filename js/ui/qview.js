@@ -117,6 +117,7 @@ export function sheetHTML(s, { ro = false, paper = false } = {}) {
 }
 
 // 해설 묶음: 모범답안 · 해설 · 외우는 법 · 주의 · 헷갈리는 카드 · 나온 회차
+// doubt = '정답 의심' 표시가 켜져 있는가. null이면 그 버튼을 두지 않는다(모의고사 채점 화면. 결과에서 문항을 열면 누를 수 있다)
 export function expHTML(s, card, { history = null, doubt = false } = {}) {
   const out = [];
   if (s.note) out.push(html`<p class="vline warn"><b>주의</b>${s.note}</p>`);
@@ -130,7 +131,7 @@ export function expHTML(s, card, { history = null, doubt = false } = {}) {
     )}</div>`);
   }
   if (history) out.push(html`<p class="q-hist">${history}</p>`);
-  out.push(html`<div class="q-tools"><button class="btn-text muted" type="button" data-doubt="${card.qid}" aria-pressed="${String(!!doubt)}">${doubt ? '정답 의심 표시함' : '정답이 의심돼요'}</button></div>`);
+  if (doubt !== null) out.push(html`<div class="q-tools"><button class="btn-text muted" type="button" data-doubt="${card.qid}" aria-pressed="${String(!!doubt)}">${doubt ? '정답 의심 표시함' : '정답이 의심돼요'}</button></div>`);
   return html`${out}`;
 }
 
